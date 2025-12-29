@@ -9,7 +9,13 @@ def main():
     #
     server_socket = socket.create_server(("localhost", 4221), reuse_port=True)
     client, client_address = server_socket.accept()
-    client.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+    data = client.recv(1024).decode().split("\r\n")
+    request_line = data[0]
+    path = request_line.split(" ")[1]
+    if path == "/":
+        client.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+    else:
+        client.sendall(b"HTTP/1.1 400 Not Found\r\n\r\n")
 
 
 if __name__ == "__main__":
