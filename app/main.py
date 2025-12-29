@@ -15,7 +15,7 @@ def main():
     if path == "/":
         client.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
     else:
-        client.sendall(b"HTTP/1.1 400 Not Found\r\n\r\n")
+        client.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
 
 
 if __name__ == "__main__":
