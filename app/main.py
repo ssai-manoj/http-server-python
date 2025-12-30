@@ -1,12 +1,8 @@
 import socket
+import threading
 
 
-def main():
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
-    print("Logs from your program will appear here!")
-
-    server_socket = socket.create_server(("localhost", 4221), reuse_port=True)
-    client, client_address = server_socket.accept()
+def handle_client(client):
     data = client.recv(1024).decode().split("\r\n")
     request_line = data[0]
     path = request_line.split(" ")[1]
@@ -26,6 +22,15 @@ def main():
         client.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {len(user_agent)}\r\n\r\n{user_agent}".encode())
     else:
         client.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
+    client.close()
+
+
+def main():
+    print("Logs from your program will appear here!")
+    server_socket = socket.create_server(("localhost", 4221), reuse_port=True)
+    while True:
+        client, _ = server_socket.accept()
+        threading.Thread(target=handle_client, args=(client,)).start()
 
 
 if __name__ == "__main__":
