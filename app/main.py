@@ -1,8 +1,9 @@
 import socket
 import threading
+import sys
 
 
-def handle_client(client):
+def handle_client(client, directory):
     data = client.recv(1024).decode().split("\r\n")
     request_line = data[0]
     path = request_line.split(" ")[1]
@@ -20,6 +21,15 @@ def handle_client(client):
     elif path.startswith("/user-agent"):
         user_agent = headers.get("User-Agent")
         client.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {len(user_agent)}\r\n\r\n{user_agent}".encode())
+    elif path.startswith("/files/"):
+        filename = path[7:]
+        filepath = directory + filename
+        try:
+            with open(filepath, "rb") as f:
+                content = f.read()
+            client.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len(content)}\r\n\r\n".encode() + content)
+        except FileNotFoundError:
+            client.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
     else:
         client.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
     client.close()
@@ -27,10 +37,11 @@ def handle_client(client):
 
 def main():
     print("Logs from your program will appear here!")
+    directory = sys.argv[2] if len(sys.argv) > 2 else ""
     server_socket = socket.create_server(("localhost", 4221), reuse_port=True)
     while True:
         client, _ = server_socket.accept()
-        threading.Thread(target=handle_client, args=(client,)).start()
+        threading.Thread(target=handle_client, args=(client, directory)).start()
 
 
 if __name__ == "__main__":
