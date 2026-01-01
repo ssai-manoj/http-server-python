@@ -3,35 +3,83 @@ import threading
 import sys
 
 
-def handle_client(client, directory):
-    data = client.recv(1024).decode().split("\r\n")
-    request_line = data[0]
-    path = request_line.split(" ")[1]
+def parse_request(raw_data):
+    """Parse HTTP request into method, path, headers, and body."""
+    lines = raw_data.split("\r\n")
+    request_line = lines[0]
+    method, path, _ = request_line.split(" ")
+    
     headers = {}
-    for line in data[1:]:
+    body_index = 0
+    for i, line in enumerate(lines[1:], 1):
         if line == "":
+            body_index = i + 1
             break
         key, value = line.split(": ", 1)
         headers[key] = value
+    
+    body = lines[body_index] if body_index < len(lines) else ""
+    return method, path, headers, body
+
+
+def build_response(status, headers=None, body=b""):
+    """Build HTTP response bytes."""
+    response = f"HTTP/1.1 {status}\r\n"
+    if headers:
+        for key, value in headers.items():
+            response += f"{key}: {value}\r\n"
+    response += "\r\n"
+    return response.encode() + (body if isinstance(body, bytes) else body.encode())
+
+
+def handle_request(method, path, headers, body, directory):
+    """Route request and return response."""
     if path == "/":
-        client.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+        return build_response("200 OK")
+    
     elif path.startswith("/echo/"):
-        body = path[6:]
-        client.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {len(body)}\r\n\r\n{body}".encode())
-    elif path.startswith("/user-agent"):
-        user_agent = headers.get("User-Agent")
-        client.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {len(user_agent)}\r\n\r\n{user_agent}".encode())
+        content = path[6:]
+        return build_response("200 OK", {
+            "Content-Type": "text/plain",
+            "Content-Length": len(content)
+        }, content)
+    
+    elif path == "/user-agent":
+        user_agent = headers.get("User-Agent", "")
+        return build_response("200 OK", {
+            "Content-Type": "text/plain",
+            "Content-Length": len(user_agent)
+        }, user_agent)
+    
     elif path.startswith("/files/"):
         filename = path[7:]
         filepath = directory + filename
-        try:
-            with open(filepath, "rb") as f:
-                content = f.read()
-            client.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len(content)}\r\n\r\n".encode() + content)
-        except FileNotFoundError:
-            client.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
-    else:
-        client.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
+        
+        if method == "GET":
+            try:
+                with open(filepath, "rb") as f:
+                    content = f.read()
+                return build_response("200 OK", {
+                    "Content-Type": "application/octet-stream",
+                    "Content-Length": len(content)
+                }, content)
+            except FileNotFoundError:
+                return build_response("404 Not Found")
+        
+        elif method == "POST":
+            with open(filepath, "w") as f:
+                f.write(body)
+            return build_response("201 Created")
+    
+    return build_response("404 Not Found")
+
+
+def handle_client(client, directory):
+    """Handle a single client connection."""
+    raw_data = client.recv(1024).decode()
+    method, path, headers, body = parse_request(raw_data)
+    response = handle_request(method, path, headers, body, directory)
+    client.sendall(response)
     client.close()
 
 
