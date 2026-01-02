@@ -87,7 +87,7 @@ def handle_request(method, path, headers, body, directory):
 
 def handle_client(client, directory):
     """Handle a single client connection."""
-    client.settimeout(30)  # Wait max 30 seconds for data
+    client.settimeout(30)
     try:
         while True:
             raw_data = client.recv(1024).decode()
@@ -95,11 +95,14 @@ def handle_client(client, directory):
                 break
             method, path, headers, body = parse_request(raw_data)
             response = handle_request(method, path, headers, body, directory)
-            client.sendall(response)
             if headers.get("Connection", "") == "close":
+                # Insert Connection: close header before the \r\n\r\n
+                response = response.replace(b"\r\n\r\n", b"\r\nConnection: close\r\n\r\n", 1)
+                client.sendall(response)
                 break
+            client.sendall(response)
     except socket.timeout:
-        pass  # Client went silent, just close connection
+        pass
     finally:
         client.close()
 
