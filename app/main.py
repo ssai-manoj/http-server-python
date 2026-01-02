@@ -1,6 +1,7 @@
 import socket
 import threading
 import sys
+import gzip
 
 
 def parse_request(raw_data):
@@ -40,13 +41,14 @@ def handle_request(method, path, headers, body, directory):
     elif path.startswith("/echo/"):
         content = path[6:]
         encoding_header = headers.get("Accept-Encoding", "")
-        encoding_formats = encoding_header.split(', ')
-        if 'gzip' in encoding_formats:
+        encodings = [e.strip() for e in encoding_header.split(',')]
+        if 'gzip' in encodings:
+            compressed = gzip.compress(content.encode())
             return build_response("200 OK", {
                 "Content-Type": "text/plain",
                 "Content-Encoding": "gzip",
-                "Content-Length": len(content)
-            }, content)
+                "Content-Length": len(compressed)
+            }, compressed)
 
         return build_response("200 OK", {
             "Content-Type": "text/plain",
