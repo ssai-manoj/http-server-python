@@ -87,11 +87,21 @@ def handle_request(method, path, headers, body, directory):
 
 def handle_client(client, directory):
     """Handle a single client connection."""
-    raw_data = client.recv(1024).decode()
-    method, path, headers, body = parse_request(raw_data)
-    response = handle_request(method, path, headers, body, directory)
-    client.sendall(response)
-    client.close()
+    client.settimeout(30)  # Wait max 30 seconds for data
+    try:
+        while True:
+            raw_data = client.recv(1024).decode()
+            if raw_data == "":
+                break
+            method, path, headers, body = parse_request(raw_data)
+            response = handle_request(method, path, headers, body, directory)
+            client.sendall(response)
+            if headers.get("Connection", "") == "close":
+                break
+    except socket.timeout:
+        pass  # Client went silent, just close connection
+    finally:
+        client.close()
 
 
 def main():
