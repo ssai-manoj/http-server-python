@@ -40,7 +40,8 @@ def handle_request(method, path, headers, body, directory):
     elif path.startswith("/echo/"):
         content = path[6:]
         encoding_header = headers.get("Accept-Encoding", "")
-        if encoding_header == 'gzip':
+        encoding_formats = encoding_header.split(',')
+        if 'gzip' in encoding:
             return build_response("200 OK", {
                 "Content-Type": "text/plain",
                 "Content-Encoding": "gzip",
