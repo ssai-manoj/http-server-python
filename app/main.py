@@ -41,7 +41,7 @@ def handle_request(method, path, headers, body, directory):
         content = path[6:]
         encoding_header = headers.get("Accept-Encoding", "")
         encoding_formats = encoding_header.split(',')
-        if 'gzip' in encoding:
+        if 'gzip' in encoding_formats:
             return build_response("200 OK", {
                 "Content-Type": "text/plain",
                 "Content-Encoding": "gzip",
